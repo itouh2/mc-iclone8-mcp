@@ -16,6 +16,15 @@ if hasattr(RLPy, "EObjectType_Path"):
     _SEARCH_TYPES += (RLPy.EObjectType_Path,)
 
 
+def notify_modified(obj, kind):
+    """Tell iClone an object changed ("Transform", "Material", ...).
+
+    A value written through a control or a key is stored, but the viewport and
+    the Modify panel keep showing the old state until iClone is notified.
+    """
+    RLPy.RGlobal.ObjectModified(obj, getattr(RLPy, "EObjectModifiedType_" + kind))
+
+
 def find_by_name(name):
     # The active Preview Camera is not always returned by FindObject, even
     # though it is a valid camera with a transform control.

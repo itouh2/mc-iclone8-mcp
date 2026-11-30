@@ -3,6 +3,7 @@ import math
 
 import RLPy
 from tools.common import current_time, require_success, require_unit_interval
+from tools.objects import notify_modified
 
 
 def _find(name):
@@ -82,6 +83,7 @@ def set_material_color(args):
     result = component.AddDiffuseKey(key, mesh_name, material_name, rgb)
     if result != RLPy.RStatus.Success:
         raise RuntimeError("iClone could not apply diffuse color")
+    notify_modified(obj, "Material")
     return {"status": "ok", "name": obj.GetName(), "material_index": index, "color": color, "override_diffuse_texture": override_texture}
 
 

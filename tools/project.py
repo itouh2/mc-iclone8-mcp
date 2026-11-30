@@ -2,7 +2,7 @@ import os
 
 import RLPy
 
-from tools.objects import find_by_name
+from tools.objects import find_by_name, notify_modified
 
 
 _PRIMITIVES = {
@@ -15,10 +15,23 @@ _PRIMITIVES = {
 }
 
 
-def _primitive_path(kind):
+def _iclone_root():
+    # Ask the running iClone where it lives. The plugin folder may be a link to
+    # a clone kept elsewhere, so its own location does not always lead there.
+    try:
+        program = RLPy.RApplication.GetProgramPath()
+    except Exception:
+        program = None
+    if program:
+        program = os.path.normpath(str(program))
+        bin_folder = os.path.dirname(program) if program.lower().endswith(".exe") else program
+        return os.path.dirname(bin_folder)
     plugin_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    iclone_root = os.path.normpath(os.path.join(plugin_root, "..", "..", ".."))
-    return os.path.join(iclone_root, "Program", "Assets", "ExternalFiles", "CreateObjectMenu", "StandardPrimitive", _PRIMITIVES[kind])
+    return os.path.normpath(os.path.join(plugin_root, "..", "..", ".."))
+
+
+def _primitive_path(kind):
+    return os.path.join(_iclone_root(), "Program", "Assets", "ExternalFiles", "CreateObjectMenu", "StandardPrimitive", _PRIMITIVES[kind])
 
 
 def _apply_options(obj, args):
@@ -32,6 +45,7 @@ def _apply_options(obj, args):
         current_scale = RLPy.RVector3(scale.get("x", 1), scale.get("y", 1), scale.get("z", 1)) if scale else current.S()
         transform = RLPy.RTransform(current_scale, current.R(), translation)
         obj.GetControl("Transform").SetValue(RLPy.RGlobal.GetTime(), transform)
+        notify_modified(obj, "Transform")
 
 
 def create_primitive(args):

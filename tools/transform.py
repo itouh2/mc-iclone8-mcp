@@ -1,7 +1,7 @@
 import math
 
 import RLPy
-from tools.objects import find_by_name
+from tools.objects import find_by_name, notify_modified
 
 
 def get_transform(args):
@@ -52,6 +52,7 @@ def set_transform(args):
         rotation = RLPy.RQuaternion()
         rotation.FromRotationMatrix(matrix)
     obj.GetControl("Transform").SetValue(RLPy.RGlobal.GetTime(), RLPy.RTransform(scale, rotation, pos))
+    notify_modified(obj, "Transform")
     return get_transform({"name": obj.GetName()})
 
 
