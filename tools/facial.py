@@ -90,7 +90,23 @@ def get_viseme_info(args):
         "viseme_bones": [bone.GetName() for bone in viseme.GetVisemeBones()] if hasattr(viseme, "GetVisemeBones") else [],
         "viseme_morph_weights": list(viseme.GetVisemeMorphWeights()) if hasattr(viseme, "GetVisemeMorphWeights") else [],
         "strength": viseme.GetStrength() if hasattr(viseme, "GetStrength") else None,
+        "clips": _viseme_clips(viseme),
+        "key_count": len(viseme.GetVisemeKeys()) if hasattr(viseme, "GetVisemeKeys") else None,
     }
+
+
+def _viseme_clips(viseme):
+    """Where each lip-sync clip sits on the timeline (frames)."""
+    if not hasattr(viseme, "GetClipCount"):
+        return []
+    fps = RLPy.RGlobal.GetFps()
+    out = []
+    for index in range(viseme.GetClipCount()):
+        clip = viseme.GetClip(index)
+        out.append({"index": index,
+                    "start_frame": fps.GetFrameIndex(clip.ClipTimeToSceneTime(fps.IndexedFrameTime(0))),
+                    "length_frames": fps.GetFrameIndex(clip.GetLength())})
+    return out
 
 
 def add_viseme_key(args):
