@@ -101,6 +101,24 @@ def set_clip_speed(args):
     return {"status": "ok", "avatar": avatar.GetName(), "clip_index": index, "speed": speed}
 
 
+def set_clip_length(args):
+    """Make a clip end sooner (or later) on the timeline, e.g. to make room for the next motion."""
+    avatar = _avatar(args.get("avatar_name"))
+    skeleton = avatar.GetSkeletonComponent()
+    if skeleton is None:
+        raise RuntimeError("Avatar has no skeleton component")
+    index = args["clip_index"]
+    if index < 0 or index >= skeleton.GetClipCount():
+        raise ValueError("clip_index is outside the available clips")
+    frames = int(args["length_frames"])
+    if frames < 1:
+        raise ValueError("length_frames must be at least 1")
+    result = skeleton.GetClip(index).SetLength(RLPy.RGlobal.GetFps().IndexedFrameTime(frames))
+    if result != RLPy.RStatus.Success:
+        raise RuntimeError("iClone could not change the clip length")
+    return {"status": "ok", "avatar": avatar.GetName(), "clip_index": index, "length_frames": frames}
+
+
 def set_clip_loop_count(args):
     avatar = _avatar(args.get("avatar_name"))
     skeleton = avatar.GetSkeletonComponent()
@@ -129,4 +147,5 @@ def register(registry):
     registry["get_skin_bones"] = {"handler": get_skin_bones, "main_thread": True, "description": "Liste les os de skin d’un avatar iClone 8. Les anciens motion bones d’iClone 7 ne sont pas utilisés.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}}}}
     registry["get_animation_clips"] = {"handler": get_animation_clips, "main_thread": True, "description": "Liste les clips d’animation de l’avatar et leurs paramètres de lecture.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}}}}
     registry["set_clip_speed"] = {"handler": set_clip_speed, "main_thread": True, "description": "Change la vitesse d’un clip d’animation existant.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "clip_index": {"type": "integer", "minimum": 0}, "speed": {"type": "number", "exclusiveMinimum": 0}}, "required": ["clip_index", "speed"]}}
+    registry["set_clip_length"] = {"handler": set_clip_length, "main_thread": True, "description": "Change la durée d’un clip d’animation sur la timeline (frames), par exemple pour laisser la place au clip suivant.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "clip_index": {"type": "integer", "minimum": 0}, "length_frames": {"type": "integer", "minimum": 1}}, "required": ["clip_index", "length_frames"]}}
     registry["set_clip_loop_count"] = {"handler": set_clip_loop_count, "main_thread": True, "description": "Règle le nombre de boucles d’un clip d’animation existant (0 ou plus).", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "clip_index": {"type": "integer", "minimum": 0}, "loop_count": {"type": "integer", "minimum": 0}}, "required": ["clip_index", "loop_count"]}}

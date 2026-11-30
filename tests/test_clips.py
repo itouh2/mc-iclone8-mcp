@@ -81,6 +81,22 @@ class TestClips(_Base):
         self.clip.SetLoopCount.assert_called_once_with(4)
 
 
+class TestSetClipLength(TestClips):
+    def test_cuts_the_clip_to_that_many_frames(self):
+        avatar.set_clip_length({"clip_index": 0, "length_frames": 300})
+        self.clip.SetLength.assert_called_once_with(_Time(300))
+
+    def test_rejects_a_clip_without_frames(self):
+        with self.assertRaises(ValueError):
+            avatar.set_clip_length({"clip_index": 0, "length_frames": 0})
+        self.clip.SetLength.assert_not_called()
+
+    def test_reports_a_refusal(self):
+        self.clip.SetLength.return_value = "failure"
+        with self.assertRaises(RuntimeError):
+            avatar.set_clip_length({"clip_index": 0, "length_frames": 300})
+
+
 class TestSetPlayRange(_Base):
     def setUp(self):
         super().setUp()
