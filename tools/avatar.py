@@ -106,6 +106,18 @@ def get_animation_clips(args):
     return {"avatar": avatar.GetName(), "clip_count": len(clips), "clips": clips}
 
 
+def get_clip_api(args):
+    """The public methods of the avatar's first motion clip in the running iClone, to find out what
+    the Python API can do with clips (transitions, alignment) beyond what the docs list."""
+    avatar = _avatar(args.get("avatar_name"))
+    skeleton = avatar.GetSkeletonComponent()
+    if skeleton is None or skeleton.GetClipCount() < 1:
+        raise ValueError("The avatar has no motion clip to inspect")
+    clip = skeleton.GetClip(0)
+    methods = sorted(name for name in dir(clip) if not name.startswith("_"))
+    return {"avatar": avatar.GetName(), "methods": methods}
+
+
 def set_clip_speed(args):
     avatar = _avatar(args.get("avatar_name"))
     skeleton = avatar.GetSkeletonComponent()
@@ -183,6 +195,7 @@ def register(registry):
     registry["get_bone_positions"] = {"handler": get_bone_positions, "main_thread": True, "description": "Positions monde des os : l’os racine par défaut, ou les os nommés.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "bones": {"type": "array", "items": {"type": "string"}}}}}
     registry["get_skin_bones"] = {"handler": get_skin_bones, "main_thread": True, "description": "Liste les os de skin d’un avatar iClone 8. Les anciens motion bones d’iClone 7 ne sont pas utilisés.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}}}}
     registry["get_animation_clips"] = {"handler": get_animation_clips, "main_thread": True, "description": "Liste les clips d’animation de l’avatar et leurs paramètres de lecture.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}}}}
+    registry["get_clip_api"] = {"handler": get_clip_api, "main_thread": True, "description": "Liste les méthodes disponibles sur un clip d'animation de l'avatar (diagnostic, sans modifier la scène).", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}}, "required": ["avatar_name"]}}
     registry["set_clip_speed"] = {"handler": set_clip_speed, "main_thread": True, "description": "Change la vitesse d’un clip d’animation existant.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "clip_index": {"type": "integer", "minimum": 0}, "speed": {"type": "number", "exclusiveMinimum": 0}}, "required": ["clip_index", "speed"]}}
     registry["set_clip_length"] = {"handler": set_clip_length, "main_thread": True, "description": "Change la durée d’un clip d’animation sur la timeline (frames), par exemple pour laisser la place au clip suivant.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "clip_index": {"type": "integer", "minimum": 0}, "length_frames": {"type": "integer", "minimum": 1}}, "required": ["clip_index", "length_frames"]}}
     registry["clear_clips"] = {"handler": clear_clips, "main_thread": True, "description": "Supprime tous les clips de mouvement d’un avatar (les clés de transformation restent).", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}}}}
