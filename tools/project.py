@@ -108,6 +108,9 @@ def load_motion(args):
     time = RLPy.RGlobal.GetFps().IndexedFrameTime(args.get("start_frame", 0))
     result = RLPy.RFileIO.LoadMotion(path, time, obj)
     if result != RLPy.RStatus.Success:
+        # LoadMotion refuses .iMotionPlus files (iClone 8.76); loading the file onto the object takes them.
+        result = RLPy.RFileIO.LoadFile(path, True, obj, time)
+    if result != RLPy.RStatus.Success:
         raise RuntimeError("iClone could not load the motion onto this object")
     return {"status": "ok", "name": obj.GetName(), "path": path, "start_frame": args.get("start_frame", 0)}
 
