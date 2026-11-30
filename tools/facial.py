@@ -120,6 +120,18 @@ def load_vocal(args):
     return {"status": "ok", "avatar": avatar.GetName(), "audio_path": path, "clip_name": clip_name, "start_frame": frame}
 
 
+def remove_vocal(args):
+    """Remove the lip-sync (viseme) clip at a frame, e.g. before loading the same line again."""
+    avatar, viseme = _viseme(args)
+    frame = int(args.get("start_frame", 0))
+    time = RLPy.RGlobal.GetFps().IndexedFrameTime(frame)
+    if viseme.GetClipByTime(time) is None:
+        return {"status": "ok", "avatar": avatar.GetName(), "start_frame": frame, "removed": False}
+    if viseme.RemoveVisemesClip(time) != RLPy.RStatus.Success:
+        raise RuntimeError("iClone could not remove the viseme clip")
+    return {"status": "ok", "avatar": avatar.GetName(), "start_frame": frame, "removed": True}
+
+
 def register(registry):
     registry["get_face_info"] = {"handler": get_face_info, "main_thread": True, "description": "Inspecte les expressions et réglages faciaux disponibles sur un avatar.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}}}}
     registry["set_auto_blink"] = {"handler": set_auto_blink, "main_thread": True, "description": "Configure le mode d’auto-clignement documenté par iClone.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "name": {"type": "string"}}, "required": ["name"]}}
@@ -127,4 +139,5 @@ def register(registry):
     registry["add_expression_keys"] = {"handler": add_expression_keys, "main_thread": True, "description": "Ajoute des clés d’expressions faciales avec leurs intensités.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "expressions": {"type": "array", "items": {"type": "string"}}, "strengths": {"type": "array", "items": {"type": "number"}}, "interval_ms": {"type": "integer", "minimum": 0}}, "required": ["expressions", "strengths"]}}
     registry["get_viseme_info"] = {"handler": get_viseme_info, "main_thread": True, "description": "Inspecte les visèmes, clips et morph weights disponibles sur un avatar.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}}}}
     registry["add_viseme_key"] = {"handler": add_viseme_key, "main_thread": True, "description": "Ajoute une clé visème à la frame courante avec l’identifiant RLPy documenté.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "viseme_id": {"type": "integer"}, "expressiveness": {"type": "number", "minimum": 0, "maximum": 100}}, "required": ["viseme_id"]}}
+    registry["remove_vocal"] = {"handler": remove_vocal, "main_thread": True, "description": "Supprime le clip de visèmes à une frame donnée (avant de recharger la même réplique).", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "start_frame": {"type": "integer", "minimum": 0}}, "required": ["start_frame"]}}
     registry["load_vocal"] = {"handler": load_vocal, "main_thread": True, "description": "Charge un fichier audio et crée un clip de visèmes sur un avatar.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "audio_path": {"type": "string"}, "clip_name": {"type": "string"}, "start_frame": {"type": "integer", "minimum": 0}}, "required": ["audio_path"]}}
