@@ -140,6 +140,17 @@ def load_substance_painter_textures(args):
     return {"status": "ok", "name": obj.GetName(), "path": path}
 
 
+def _fbx_flags(prefix, names):
+    """OR the named export flags (e.g. "ExportRootMotion" for RLPy.EExportFbxOptions_ExportRootMotion) onto __None."""
+    value = getattr(RLPy, prefix + "__None")
+    for name in names:
+        flag = getattr(RLPy, "%s_%s" % (prefix, name), None)
+        if not isinstance(flag, int) or isinstance(flag, bool):
+            raise ValueError("Unknown %s flag: %s (list_rlpy_names shows the flags)" % (prefix, name))
+        value = value | flag
+    return value
+
+
 def export_fbx(args):
     path = args["path"]
     parent = os.path.dirname(os.path.abspath(path))
@@ -151,11 +162,12 @@ def export_fbx(args):
         if len(selected) != 1:
             raise ValueError("name is required unless exactly one object is selected")
         obj = selected[0]
+    options = [_fbx_flags(prefix, args.get(key) or [])
+               for prefix, key in (("EExportFbxOptions", "options"), ("EExportFbxOptions2", "options2"),
+                                   ("EExportFbxOptions3", "options3"))]
     result = RLPy.RFileIO.ExportFbxFile(
         obj, path,
-        RLPy.EExportFbxOptions__None,
-        RLPy.EExportFbxOptions2__None,
-        RLPy.EExportFbxOptions3__None,
+        *options,
         RLPy.EExportTextureSize_Original,
         RLPy.EExportTextureFormat_Default,
         args.get("include_motion_path", ""),
@@ -270,7 +282,7 @@ def register(registry):
     registry["load_motion"] = {"handler": load_motion, "main_thread": True, "description": "Charge un fichier de motion iClone sur un avatar ou prop à une frame donnée.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "path": {"type": "string"}, "start_frame": {"type": "integer", "minimum": 0}}, "required": ["name", "path"]}}
     registry["preload_motion"] = {"handler": preload_motion, "main_thread": True, "description": "Précharge un fichier de motion pour accélérer son application ultérieure à un avatar ou prop.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "path": {"type": "string"}}, "required": ["name", "path"]}}
     registry["load_substance_painter_textures"] = {"handler": load_substance_painter_textures, "main_thread": True, "description": "Charge sur un objet les textures exportées depuis Substance Painter, depuis un dossier local.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "path": {"type": "string"}}, "required": ["name", "path"]}}
-    registry["export_fbx"] = {"handler": export_fbx, "main_thread": True, "description": "Exporte un seul objet en FBX avec les réglages iClone documentés.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "path": {"type": "string"}, "include_motion_path": {"type": "string"}}, "required": ["path"]}}
+    registry["export_fbx"] = {"handler": export_fbx, "main_thread": True, "description": "Exporte un seul objet en FBX avec les réglages iClone documentés.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "path": {"type": "string"}, "include_motion_path": {"type": "string"}, "options": {"type": "array", "items": {"type": "string"}}, "options2": {"type": "array", "items": {"type": "string"}}, "options3": {"type": "array", "items": {"type": "string"}}}, "required": ["path"]}}
     registry["export_obj"] = {"handler": export_obj, "main_thread": True, "description": "Exporte un objet en OBJ (API expérimentale, documentée principalement pour Character Creator 3).", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "path": {"type": "string"}, "option": {"type": "string"}}, "required": ["path"]}}
     registry["export_glb"] = {"handler": export_glb, "main_thread": True, "description": "Exporte un objet en GLB via RExportGlbSetting (API expérimentale).", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "path": {"type": "string"}, "option": {"type": "string"}}, "required": ["path"]}}
     registry["load_object"] = {"handler": load_object, "main_thread": True, "description": "Charge un objet iClone et retourne l'objet créé (API expérimentale).", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "record_step": {"type": "boolean"}}, "required": ["path"]}}

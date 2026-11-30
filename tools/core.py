@@ -22,7 +22,22 @@ def _runtime_diagnostics(_args):
     }
 
 
+def _rlpy_names(args):
+    """Names in RLPy that contain the text (any case), with their value when it is a number (an enum flag)."""
+    text = (args.get("contains") or "").strip().lower()
+    if not text:
+        raise ValueError("contains: give part of a name, such as 'ExportFbxOptions'")
+    names = {}
+    for name in sorted(dir(RLPy)):
+        if name.startswith("_") or text not in name.lower():
+            continue
+        value = getattr(RLPy, name)
+        names[name] = value if isinstance(value, int) and not isinstance(value, bool) else type(value).__name__
+    return {"names": names}
+
+
 def register(registry):
     registry["get_api_version"] = {"handler": _api_version, "description": "Retourne la version du serveur et la cible iClone 8.", "inputSchema": {"type": "object", "properties": {}}}
     registry["ping_iclone"] = {"handler": _ping, "description": "Vérifie que le pont MCP répond.", "inputSchema": {"type": "object", "properties": {}}}
     registry["get_runtime_diagnostics"] = {"handler": _runtime_diagnostics, "main_thread": True, "description": "Retourne les capacités RLPy réelles utiles au diagnostic, sans modifier la scène.", "inputSchema": {"type": "object", "properties": {}}}
+    registry["list_rlpy_names"] = {"handler": _rlpy_names, "description": "Liste les noms RLPy qui contiennent un texte (avec la valeur des drapeaux), sans modifier la scène.", "inputSchema": {"type": "object", "properties": {"contains": {"type": "string"}}, "required": ["contains"]}}
