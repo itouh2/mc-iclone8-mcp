@@ -82,11 +82,8 @@ def set_camera_transform(args):
         value = args["position"]
         position = RLPy.RVector3(value.get("x", position.x), value.get("y", position.y), value.get("z", position.z))
     if "rotation_degrees" in args:
-        import math
-        value = args["rotation_degrees"]
-        matrix = RLPy.RMatrix3().FromEulerAngle(RLPy.EEulerOrder_XYZ, math.radians(value.get("x", 0)), math.radians(value.get("y", 0)), math.radians(value.get("z", 0)))
-        rotation = RLPy.RQuaternion()
-        rotation.FromRotationMatrix(matrix)
+        from tools.transform import rotation_from_degrees
+        rotation = rotation_from_degrees(args["rotation_degrees"])
     result = control.SetValue(RLPy.RGlobal.GetTime(), RLPy.RTransform(scale, rotation, position))
     camera.Update()
     if result != RLPy.RStatus.Success:

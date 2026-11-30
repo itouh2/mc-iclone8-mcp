@@ -4,6 +4,22 @@ import RLPy
 from tools.objects import find_by_name, notify_modified
 
 
+def rotation_from_degrees(value):
+    """Quaternion for XYZ Euler angles given in degrees ({"x": .., "y": .., "z": ..})."""
+    result = RLPy.RMatrix3().FromEulerAngle(
+        RLPy.EEulerOrder_XYZ,
+        math.radians(value.get("x", 0)),
+        math.radians(value.get("y", 0)),
+        math.radians(value.get("z", 0)),
+    )
+    # iClone returns [matrix, rx, ry, rz] here; passing the list on fails with
+    # "argument 2 of type 'RL::CMatrix3< float > const &'".
+    matrix = result[0] if isinstance(result, (list, tuple)) else result
+    rotation = RLPy.RQuaternion()
+    rotation.FromRotationMatrix(matrix)
+    return rotation
+
+
 def get_transform(args):
     transform = find_by_name(args["name"]).LocalTransform()
     position, scale = transform.T(), transform.S()
@@ -42,15 +58,7 @@ def set_transform(args):
         value = args["scale"]
         scale = RLPy.RVector3(value.get("x", scale.x), value.get("y", scale.y), value.get("z", scale.z))
     if "rotation_degrees" in args:
-        value = args["rotation_degrees"]
-        matrix = RLPy.RMatrix3().FromEulerAngle(
-            RLPy.EEulerOrder_XYZ,
-            math.radians(value.get("x", 0)),
-            math.radians(value.get("y", 0)),
-            math.radians(value.get("z", 0)),
-        )
-        rotation = RLPy.RQuaternion()
-        rotation.FromRotationMatrix(matrix)
+        rotation = rotation_from_degrees(args["rotation_degrees"])
     obj.GetControl("Transform").SetValue(RLPy.RGlobal.GetTime(), RLPy.RTransform(scale, rotation, pos))
     notify_modified(obj, "Transform")
     return get_transform({"name": obj.GetName()})

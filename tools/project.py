@@ -72,12 +72,25 @@ def save_project(args):
     return {"status": "ok" if result == RLPy.RStatus.Success else "failed", "path": path}
 
 
+def _props_and_avatars():
+    return list(RLPy.RScene.FindObjects(RLPy.EObjectType_Prop)) + list(RLPy.RScene.FindObjects(RLPy.EObjectType_Avatar))
+
+
 def import_asset(args):
     path = args["path"]
     if not os.path.isfile(path):
         raise FileNotFoundError("Asset not found: %s" % path)
+    before = {obj.GetID() for obj in _props_and_avatars()}
     result = RLPy.RFileIO.LoadFile(path)
-    return {"status": "ok" if result == RLPy.RStatus.Success else "failed", "path": path}
+    added = [obj for obj in _props_and_avatars() if obj.GetID() not in before]
+    name = args.get("name")
+    if name:
+        # Loading the same file twice gives two objects with the same name, and
+        # every other tool finds its target by name.
+        if len(added) != 1:
+            raise RuntimeError("Cannot name the import: the file added %d objects (%s)" % (len(added), ", ".join(obj.GetName() for obj in added)))
+        added[0].SetName(name)
+    return {"status": "ok" if result == RLPy.RStatus.Success else "failed", "path": path, "objects": [obj.GetName() for obj in added]}
 
 
 def get_project_info(_args):
@@ -249,7 +262,7 @@ def save_thumbnail(args):
 def register(registry):
     registry["create_primitive"] = {"handler": create_primitive, "main_thread": True, "description": "Crée une primitive à partir des assets officiels iClone (Box, Ball, Cone, Cylinder, Floor, Torus).", "inputSchema": {"type": "object", "properties": {"type": {"type": "string", "enum": list(_PRIMITIVES)}, "name": {"type": "string"}, "position": {"type": "object"}, "scale": {"type": "object"}}}}
     registry["save_project"] = {"handler": save_project, "main_thread": True, "description": "Sauvegarde le projet iClone actuel.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}}}
-    registry["import_asset"] = {"handler": import_asset, "main_thread": True, "description": "Importe un fichier pris en charge par iClone (.iProp, .iAvatar, .fbx, etc.).", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}
+    registry["import_asset"] = {"handler": import_asset, "main_thread": True, "description": "Importe un fichier pris en charge par iClone (.iProp, .iAvatar, .fbx, etc.).", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "name": {"type": "string", "description": "Nom à donner à l'objet importé (le fichier doit ajouter un seul objet)"}}, "required": ["path"]}}
     registry["get_project_info"] = {"handler": get_project_info, "main_thread": True, "description": "Retourne les informations du projet courant.", "inputSchema": {"type": "object", "properties": {}}}
     registry["load_motion"] = {"handler": load_motion, "main_thread": True, "description": "Charge un fichier de motion iClone sur un avatar ou prop à une frame donnée.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "path": {"type": "string"}, "start_frame": {"type": "integer", "minimum": 0}}, "required": ["name", "path"]}}
     registry["preload_motion"] = {"handler": preload_motion, "main_thread": True, "description": "Précharge un fichier de motion pour accélérer son application ultérieure à un avatar ou prop.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "path": {"type": "string"}}, "required": ["name", "path"]}}
