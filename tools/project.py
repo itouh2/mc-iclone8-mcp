@@ -140,6 +140,25 @@ def load_substance_painter_textures(args):
     return {"status": "ok", "name": obj.GetName(), "path": path}
 
 
+def save_motion(args):
+    """Save an avatar's timeline motion from start_frame to end_frame as a motion file (.rlMotion)."""
+    path = args["path"]
+    parent = os.path.dirname(os.path.abspath(path))
+    if not os.path.isdir(parent):
+        raise FileNotFoundError("Motion folder not found: %s" % parent)
+    start, end = int(args["start_frame"]), int(args["end_frame"])
+    if end <= start:
+        raise ValueError("end_frame must be after start_frame")
+    obj = find_by_name(args["name"])
+    fps = RLPy.RGlobal.GetFps()
+    setting = RLPy.RSaveFileSetting()
+    setting.SetSaveType(RLPy.ESaveFileType_Motion)
+    setting.SetSaveRange(fps.IndexedFrameTime(start), fps.IndexedFrameTime(end))
+    if RLPy.RFileIO.SaveFile(obj, setting, path) != RLPy.RStatus.Success:
+        raise RuntimeError("iClone could not save the motion")
+    return {"status": "ok", "name": obj.GetName(), "path": path, "start_frame": start, "end_frame": end}
+
+
 def _fbx_flags(prefix, names):
     """OR the named export flags (e.g. "ExportRootMotion" for RLPy.EExportFbxOptions_ExportRootMotion) onto __None."""
     value = getattr(RLPy, prefix + "__None")
@@ -280,6 +299,7 @@ def register(registry):
     registry["import_asset"] = {"handler": import_asset, "main_thread": True, "description": "Importe un fichier pris en charge par iClone (.iProp, .iAvatar, .fbx, etc.).", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "name": {"type": "string", "description": "Nom à donner à l'objet importé (le fichier doit ajouter un seul objet)"}}, "required": ["path"]}}
     registry["get_project_info"] = {"handler": get_project_info, "main_thread": True, "description": "Retourne les informations du projet courant.", "inputSchema": {"type": "object", "properties": {}}}
     registry["load_motion"] = {"handler": load_motion, "main_thread": True, "description": "Charge un fichier de motion iClone sur un avatar ou prop à une frame donnée.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "path": {"type": "string"}, "start_frame": {"type": "integer", "minimum": 0}}, "required": ["name", "path"]}}
+    registry["save_motion"] = {"handler": save_motion, "main_thread": True, "description": "Enregistre le mouvement de la timeline d'un avatar (plage de frames) dans un fichier .rlMotion, à inclure ensuite dans export_fbx.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "path": {"type": "string"}, "start_frame": {"type": "integer", "minimum": 0}, "end_frame": {"type": "integer", "minimum": 1}}, "required": ["name", "path", "start_frame", "end_frame"]}}
     registry["preload_motion"] = {"handler": preload_motion, "main_thread": True, "description": "Précharge un fichier de motion pour accélérer son application ultérieure à un avatar ou prop.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "path": {"type": "string"}}, "required": ["name", "path"]}}
     registry["load_substance_painter_textures"] = {"handler": load_substance_painter_textures, "main_thread": True, "description": "Charge sur un objet les textures exportées depuis Substance Painter, depuis un dossier local.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "path": {"type": "string"}}, "required": ["name", "path"]}}
     registry["export_fbx"] = {"handler": export_fbx, "main_thread": True, "description": "Exporte un seul objet en FBX avec les réglages iClone documentés.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "path": {"type": "string"}, "include_motion_path": {"type": "string"}, "options": {"type": "array", "items": {"type": "string"}}, "options2": {"type": "array", "items": {"type": "string"}}, "options3": {"type": "array", "items": {"type": "string"}}}, "required": ["path"]}}
