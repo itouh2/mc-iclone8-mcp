@@ -112,9 +112,12 @@ def set_clip_loop_count(args):
     loop_count = int(args["loop_count"])
     if loop_count < 0:
         raise ValueError("loop_count must be zero or greater")
-    # RIClip has no SetLoopCount in iClone 8.76: a clip loops by being longer than its source motion.
     clip = skeleton.GetClip(index)
-    result = clip.SetLength(clip.GetClipLength() * float(loop_count))
+    if not hasattr(clip, "SetLoopCount"):
+        # iClone 8.76: RIClip has GetLoopCount only, and SetLength makes the clip longer without looping it.
+        raise RuntimeError("This iClone cannot set a clip's loop count from Python. "
+                           "To repeat a motion, load the motion again at the frame where the clip ends.")
+    result = clip.SetLoopCount(loop_count)
     if result != RLPy.RStatus.Success:
         raise RuntimeError("iClone could not set clip loop count")
     return {"status": "ok", "avatar": avatar.GetName(), "clip_index": index, "loop_count": loop_count}

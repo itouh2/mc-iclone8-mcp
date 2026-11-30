@@ -54,6 +54,16 @@ def set_project_length(args):
     return get_timeline({})
 
 
+def set_play_range(args):
+    fps = RLPy.RGlobal.GetFps()
+    if "start_frame" not in args and "end_frame" not in args:
+        raise ValueError("start_frame or end_frame is required")
+    for key, setter in (("start_frame", RLPy.RGlobal.SetStartTime), ("end_frame", RLPy.RGlobal.SetEndTime)):
+        if key in args and setter(_time(int(args[key]), fps)) != RLPy.RStatus.Success:
+            raise RuntimeError("iClone could not change the play range (%s)" % key)
+    return get_timeline({})
+
+
 def play(args):
     fps = RLPy.RGlobal.GetFps()
     start = _time(args.get("start_frame", _frame(RLPy.RGlobal.GetStartTime(), fps)), fps)
@@ -94,6 +104,7 @@ def register(registry):
     registry["get_timeline"] = {"handler": get_timeline, "main_thread": True, "description": "Retourne FPS, lecture et bornes de la timeline.", "inputSchema": {"type": "object", "properties": {}}}
     registry["set_timeline"] = {"handler": set_timeline, "main_thread": True, "description": "Place la tête de lecture par frame ou millisecondes.", "inputSchema": {"type": "object", "properties": {"frame": {"type": "integer"}, "milliseconds": {"type": "integer"}}}}
     registry["set_project_length"] = {"handler": set_project_length, "main_thread": True, "description": "Règle la durée du projet en frames.", "inputSchema": {"type": "object", "properties": {"frames": {"type": "integer", "minimum": 1}}, "required": ["frames"]}}
+    registry["set_play_range"] = {"handler": set_play_range, "main_thread": True, "description": "Place les marques de début et de fin de lecture (frames).", "inputSchema": {"type": "object", "properties": {"start_frame": {"type": "integer", "minimum": 0}, "end_frame": {"type": "integer", "minimum": 0}}}}
     registry["play_timeline"] = {"handler": play, "main_thread": True, "description": "Lance la lecture de la timeline.", "inputSchema": {"type": "object", "properties": {"start_frame": {"type": "integer"}, "end_frame": {"type": "integer"}}}}
     registry["pause_timeline"] = {"handler": pause, "main_thread": True, "description": "Met la timeline en pause.", "inputSchema": {"type": "object", "properties": {}}}
     registry["stop_timeline"] = {"handler": stop, "main_thread": True, "description": "Arrête la timeline.", "inputSchema": {"type": "object", "properties": {}}}

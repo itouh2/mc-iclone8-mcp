@@ -67,15 +67,40 @@ class TestClips(_Base):
         clip = avatar.get_animation_clips({})["clips"][0]
         self.assertEqual((clip["start_frame"], clip["length_frames"], clip["source_length_frames"]), (120, 600, 300))
 
-    def test_loop_count_stretches_the_clip_to_that_many_repeats(self):
-        # RIClip has no SetLoopCount in iClone 8.76: a clip loops by being longer than its source.
-        avatar.set_clip_loop_count({"clip_index": 0, "loop_count": 4})
-        self.clip.SetLength.assert_called_once_with(_Time(1200))
-
-    def test_loop_count_reports_a_refusal(self):
-        self.clip.SetLength.return_value = "failure"
-        with self.assertRaises(RuntimeError):
+    def test_loop_count_says_so_when_iclone_cannot_loop_a_clip(self):
+        # iClone 8.76: RIClip has GetLoopCount but no SetLoopCount, and SetLength only
+        # makes the clip longer (it still reports one loop). Say that instead of pretending.
+        del self.clip.SetLoopCount
+        with self.assertRaisesRegex(RuntimeError, "load the motion again"):
             avatar.set_clip_loop_count({"clip_index": 0, "loop_count": 4})
+        self.clip.SetLength.assert_not_called()
+
+    def test_loop_count_uses_the_api_where_it_exists(self):
+        self.clip.SetLoopCount.return_value = "success"
+        avatar.set_clip_loop_count({"clip_index": 0, "loop_count": 4})
+        self.clip.SetLoopCount.assert_called_once_with(4)
+
+
+class TestSetPlayRange(_Base):
+    def setUp(self):
+        super().setUp()
+        for call in (RLPy.RGlobal.SetStartTime, RLPy.RGlobal.SetEndTime):
+            call.reset_mock()
+            call.return_value = "success"
+
+    def test_moves_only_the_mark_that_was_given(self):
+        timeline.set_play_range({"end_frame": 4900})
+        RLPy.RGlobal.SetEndTime.assert_called_once_with(_Time(4900))
+        RLPy.RGlobal.SetStartTime.assert_not_called()
+
+    def test_needs_at_least_one_mark(self):
+        with self.assertRaises(ValueError):
+            timeline.set_play_range({})
+
+    def test_reports_a_refusal(self):
+        RLPy.RGlobal.SetEndTime.return_value = "failure"
+        with self.assertRaises(RuntimeError):
+            timeline.set_play_range({"end_frame": 4900})
 
 
 class TestProjectLengthMovesTheEndMark(_Base):
