@@ -67,6 +67,19 @@ class TestClips(_Base):
         clip = avatar.get_animation_clips({})["clips"][0]
         self.assertEqual((clip["start_frame"], clip["length_frames"], clip["source_length_frames"]), (120, 600, 300))
 
+    def test_clip_list_gives_the_transition_into_each_clip(self):
+        # iClone 8.76 has these on RIClip though the Python docs do not list them (get_clip_api, 2026-11-30).
+        # Type and strength take bFadeIn: True for the start of the clip, False for its end.
+        self.clip.GetTransitionRange.return_value = _Time(15)  # an RTime (8.76)
+        self.clip.GetTransitionType.side_effect = lambda fade_in: 1 if fade_in else 2
+        self.clip.GetTransitionStrength.side_effect = lambda fade_in: 50.0 if fade_in else 30.0
+        clip = avatar.get_animation_clips({})["clips"][0]
+        self.assertEqual(clip["transition"], {
+            "range_frames": 15,
+            "in": {"type": "1", "strength": 50.0},
+            "out": {"type": "2", "strength": 30.0},
+        })
+
     def test_loop_count_says_so_when_iclone_cannot_loop_a_clip(self):
         # iClone 8.76: RIClip has GetLoopCount but no SetLoopCount, and SetLength only
         # makes the clip longer (it still reports one loop). Say that instead of pretending.

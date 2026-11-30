@@ -102,8 +102,23 @@ def get_animation_clips(args):
             "start_frame": fps.GetFrameIndex(clip.ClipTimeToSceneTime(fps.IndexedFrameTime(0))),
             "length_frames": fps.GetFrameIndex(clip.GetLength()),
             "source_length_frames": fps.GetFrameIndex(clip.GetClipLength()),
+            "transition": _transition(clip, fps),
         })
     return {"avatar": avatar.GetName(), "clip_count": len(clips), "clips": clips}
+
+
+def _transition(clip, fps):
+    """How the clip blends in from the one before it, where iClone gives that (8.76 does, though the
+    Python docs do not list it); None where it does not."""
+    if not hasattr(clip, "GetTransitionRange"):
+        return None
+    # Type and strength take bFadeIn: True for the start of the clip, False for its end (8.76).
+    # GetTransitionRange takes no argument and returns an RTime.
+    return {
+        "range_frames": fps.GetFrameIndex(clip.GetTransitionRange()),
+        "in": {"type": str(clip.GetTransitionType(True)), "strength": clip.GetTransitionStrength(True)},
+        "out": {"type": str(clip.GetTransitionType(False)), "strength": clip.GetTransitionStrength(False)},
+    }
 
 
 def get_clip_api(args):
