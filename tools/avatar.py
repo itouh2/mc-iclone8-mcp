@@ -27,6 +27,28 @@ def get_skin_bones(args):
     }
 
 
+def get_bone_positions(args):
+    """World positions of bones: the root bone by default, or the named skin bones."""
+    avatar = _avatar(args.get("avatar_name"))
+    skeleton = avatar.GetSkeletonComponent()
+    if skeleton is None:
+        raise RuntimeError("Avatar has no skeleton component")
+    names = args.get("bones")
+    if names:
+        found = {bone.GetName(): bone for bone in skeleton.GetSkinBones()}
+        missing = [name for name in names if name not in found]
+        if missing:
+            raise ValueError("Bones not found: %s" % ", ".join(missing))
+        bones = [found[name] for name in names]
+    else:
+        bones = [skeleton.GetRootBone()]
+    out = {}
+    for bone in bones:
+        position = bone.WorldTransform().T()
+        out[bone.GetName()] = {"x": position.x, "y": position.y, "z": position.z}
+    return {"avatar": avatar.GetName(), "bones": out}
+
+
 def get_avatar_info(args):
     """Give an agent a compact, non-destructive view of an avatar's capabilities."""
     avatar = _avatar(args.get("avatar_name"))
@@ -158,6 +180,7 @@ def set_clip_loop_count(args):
 def register(registry):
     registry["get_avatar_info"] = {"handler": get_avatar_info, "main_thread": True, "description": "Retourne les informations essentielles d’un avatar : squelette, clips et meshes.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}}}}
     registry["get_avatar_capabilities"] = {"handler": get_avatar_capabilities, "main_thread": True, "description": "Indique les composants réellement disponibles sur l’avatar : squelette, face, visème, morph, matériau, HIK et physique.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}}}}
+    registry["get_bone_positions"] = {"handler": get_bone_positions, "main_thread": True, "description": "Positions monde des os : l’os racine par défaut, ou les os nommés.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "bones": {"type": "array", "items": {"type": "string"}}}}}
     registry["get_skin_bones"] = {"handler": get_skin_bones, "main_thread": True, "description": "Liste les os de skin d’un avatar iClone 8. Les anciens motion bones d’iClone 7 ne sont pas utilisés.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}}}}
     registry["get_animation_clips"] = {"handler": get_animation_clips, "main_thread": True, "description": "Liste les clips d’animation de l’avatar et leurs paramètres de lecture.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}}}}
     registry["set_clip_speed"] = {"handler": set_clip_speed, "main_thread": True, "description": "Change la vitesse d’un clip d’animation existant.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "clip_index": {"type": "integer", "minimum": 0}, "speed": {"type": "number", "exclusiveMinimum": 0}}, "required": ["clip_index", "speed"]}}
