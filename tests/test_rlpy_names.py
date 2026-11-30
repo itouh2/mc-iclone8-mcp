@@ -75,3 +75,19 @@ class TestExportFbxOptions(unittest.TestCase):
         project.export_fbx({"name": "LS_mio", "path": os.path.join(self.folder, "x.fbx")})
         args = self.fake.RFileIO.ExportFbxFile.call_args[0]
         self.assertEqual((args[2], args[3], args[4]), (0, 0, 0))
+
+
+class TestRlpyMemberNames(unittest.TestCase):
+    def setUp(self):
+        file_io = types.SimpleNamespace(ExportFbxFile=print, SaveMotion=print, LoadMotion=print)
+        patcher = mock.patch.object(core, "RLPy", types.SimpleNamespace(RFileIO=file_io))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_looks_inside_a_class(self):
+        out = core._rlpy_names({"contains": "motion", "inside": "RFileIO"})
+        self.assertEqual(out["names"], {"LoadMotion": "builtin_function_or_method", "SaveMotion": "builtin_function_or_method"})
+
+    def test_refuses_an_unknown_class(self):
+        with self.assertRaises(ValueError):
+            core._rlpy_names({"contains": "motion", "inside": "NoSuchClass"})
