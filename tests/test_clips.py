@@ -97,6 +97,42 @@ class TestSetClipLength(TestClips):
             avatar.set_clip_length({"clip_index": 0, "length_frames": 300})
 
 
+class TestClearClips(_Base):
+    """Removing every motion clip of an avatar leaves its transform keys alone."""
+
+    def setUp(self):
+        super().setUp()
+        self.clips = [mock.MagicMock(name="clip%d" % i) for i in range(3)]
+        self.skeleton = mock.MagicMock()
+        self.skeleton.GetClipCount.side_effect = lambda: len(self.clips)
+        self.skeleton.GetClip.side_effect = lambda index: self.clips[index]
+
+        def delete(clip):
+            self.clips.remove(clip)
+            return "success"
+
+        self.skeleton.DeleteClip.side_effect = delete
+        self.avatar = mock.MagicMock()
+        self.avatar.GetSkeletonComponent.return_value = self.skeleton
+        patcher = mock.patch.object(avatar, "_avatar", return_value=self.avatar)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        RLPy.RGlobal.RemoveAllAnimations.reset_mock()
+
+    def test_deletes_every_clip(self):
+        out = avatar.clear_clips({"avatar_name": "mio"})
+        self.assertEqual((self.clips, out["deleted"]), ([], 3))
+
+    def test_does_not_touch_transform_keys(self):
+        avatar.clear_clips({"avatar_name": "mio"})
+        RLPy.RGlobal.RemoveAllAnimations.assert_not_called()
+
+    def test_stops_when_iclone_refuses(self):
+        self.skeleton.DeleteClip.side_effect = lambda clip: "failure"
+        with self.assertRaises(RuntimeError):
+            avatar.clear_clips({"avatar_name": "mio"})
+
+
 class TestSetPlayRange(_Base):
     def setUp(self):
         super().setUp()
