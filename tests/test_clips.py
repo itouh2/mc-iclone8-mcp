@@ -103,6 +103,8 @@ class TestSetClipTransition(_Base):
         super().setUp()
         self.clip = mock.MagicMock()
         self.clip.SetTransitionRange.return_value = "success"
+        self.clip.SetTransitionData.return_value = "success"  # the same mock stands for the clip before
+        self.clip.GetTransitionData.return_value = [_Time(0), _Time(0), _Time(0), _Time(0)]
         skeleton = mock.MagicMock()
         skeleton.GetClipCount.return_value = 2
         skeleton.GetClip.return_value = self.clip
@@ -114,7 +116,8 @@ class TestSetClipTransition(_Base):
     def test_sets_the_transition_range_in_frames(self):
         out = avatar.set_clip_transition({"avatar_name": "mio", "clip_index": 1, "range_frames": 24})
         self.clip.SetTransitionRange.assert_called_once_with(_Time(24))
-        self.assertEqual(out, {"status": "ok", "avatar": "mio", "clip_index": 1, "range_frames": 24})
+        self.assertEqual(out, {"status": "ok", "avatar": "mio", "clip_index": 1, "range_frames": 24,
+                               "previous_fade_out_frames": 24})
 
     def test_can_set_the_type_and_strength_of_the_blend_in(self):
         # SetTransitionType(bFadeIn, eTransitionType, fTransitionStrength) (its docstring, 8.76).
@@ -150,6 +153,48 @@ class TestSetClipTransition(_Base):
         self.clip.SetTransitionRange.return_value = "failure"
         with self.assertRaises(RuntimeError):
             avatar.set_clip_transition({"avatar_name": "mio", "clip_index": 1, "range_frames": 10})
+
+
+class TestTransitionAlsoFadesOutThePreviousClip(_Base):
+    """The blend works only with both ends set: the next clip's fade-in (TransitionData[0], what
+    SetTransitionRange writes) and the previous clip's fade-out (TransitionData[3], negative).
+    Found by dragging the triangles on the timeline (2026-11-30): with the fade-in alone the foot
+    still jumped 20 cm at the cut, with both 2.8 cm."""
+
+    def setUp(self):
+        super().setUp()
+        self.previous, self.next = mock.MagicMock(), mock.MagicMock()
+        self.next.SetTransitionRange.return_value = "success"
+        self.previous.SetTransitionData.return_value = "success"
+        self.previous.GetTransitionData.return_value = [_Time(5), _Time(0), _Time(0), _Time(0)]
+        skeleton = mock.MagicMock()
+        skeleton.GetClipCount.return_value = 2
+        skeleton.GetClip.side_effect = lambda index: [self.previous, self.next][index]
+        patcher = mock.patch.object(avatar, "_avatar", return_value=mock.MagicMock(**{
+            "GetName.return_value": "mio", "GetSkeletonComponent.return_value": skeleton}))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_sets_the_fade_out_of_the_clip_before(self):
+        out = avatar.set_clip_transition({"avatar_name": "mio", "clip_index": 1, "range_frames": 24})
+        self.next.SetTransitionRange.assert_called_once_with(_Time(24))
+        self.previous.SetTransitionData.assert_called_once_with([_Time(5), _Time(0), _Time(0), _Time(-24)])
+        self.assertEqual(out["previous_fade_out_frames"], 24)
+
+    def test_can_leave_the_clip_before_alone(self):
+        avatar.set_clip_transition({"avatar_name": "mio", "clip_index": 1, "range_frames": 24, "with_previous": False})
+        self.previous.SetTransitionData.assert_not_called()
+
+    def test_the_first_clip_has_no_clip_before(self):
+        self.previous.SetTransitionRange.return_value = "success"
+        out = avatar.set_clip_transition({"avatar_name": "mio", "clip_index": 0, "range_frames": 24})
+        self.previous.SetTransitionData.assert_not_called()
+        self.assertNotIn("previous_fade_out_frames", out)
+
+    def test_reports_a_refused_fade_out(self):
+        self.previous.SetTransitionData.return_value = "failure"
+        with self.assertRaises(RuntimeError):
+            avatar.set_clip_transition({"avatar_name": "mio", "clip_index": 1, "range_frames": 24})
 
 
 class TestSetClipLength(TestClips):

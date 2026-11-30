@@ -125,7 +125,13 @@ def _transition(clip, fps):
 
 def set_clip_transition(args):
     """Blend into the clip from the one before it over range_frames (0 is a hard cut, which is what
-    iClone 8.76 gives clips loaded from Python)."""
+    iClone 8.76 gives clips loaded from Python).
+
+    iClone stores the values and shows them on the timeline, but does not rebuild the blended motion:
+    the pose at the cut stays as it was until a transition triangle of that cut is dragged on the
+    timeline (which also rebuilds the cuts next to it). Telling iClone the motion changed
+    (ObjectModified), BeginAction/EndAction, RIAvatar.Update, setting speed or length again and
+    playing did not rebuild it (2026-11-30)."""
     avatar = _avatar(args.get("avatar_name"))
     skeleton = avatar.GetSkeletonComponent()
     if skeleton is None:
@@ -145,6 +151,15 @@ def set_clip_transition(args):
     if result != RLPy.RStatus.Success:
         raise RuntimeError("iClone could not set the clip transition")
     out = {"status": "ok", "avatar": avatar.GetName(), "clip_index": index, "range_frames": frames}
+    if index > 0 and args.get("with_previous", True):
+        # The blend needs the clip before to fade out too: TransitionData[3], negative (found by
+        # dragging the triangles on the timeline, 2026-11-30). The fade-in alone did not change the pose.
+        previous = skeleton.GetClip(index - 1)
+        data = previous.GetTransitionData()
+        data[3] = RLPy.RGlobal.GetFps().IndexedFrameTime(-frames)
+        if previous.SetTransitionData(data) != RLPy.RStatus.Success:
+            raise RuntimeError("iClone could not set the fade-out of the clip before")
+        out["previous_fade_out_frames"] = frames
     if kind is not None:
         # SetTransitionType(bFadeIn, eTransitionType, fTransitionStrength); True = the blend in.
         strength = float(args.get("strength", 50))
@@ -275,7 +290,7 @@ def register(registry):
     registry["get_bone_positions"] = {"handler": get_bone_positions, "main_thread": True, "description": "Positions monde des os : l’os racine par défaut, ou les os nommés.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "bones": {"type": "array", "items": {"type": "string"}}}}}
     registry["get_skin_bones"] = {"handler": get_skin_bones, "main_thread": True, "description": "Liste les os de skin d’un avatar iClone 8. Les anciens motion bones d’iClone 7 ne sont pas utilisés.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}}}}
     registry["get_animation_clips"] = {"handler": get_animation_clips, "main_thread": True, "description": "Liste les clips d’animation de l’avatar et leurs paramètres de lecture.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}}}}
-    registry["set_clip_transition"] = {"handler": set_clip_transition, "main_thread": True, "description": "Règle la transition (fondu depuis le clip précédent) d'un clip d'animation, en frames (0 = coupure nette).", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "clip_index": {"type": "integer", "minimum": 0}, "range_frames": {"type": "integer", "minimum": 0}, "type": {"type": "string", "enum": ["linear", "step", "ease_in", "ease_out", "ease_in_out"]}, "strength": {"type": "number", "minimum": 0, "maximum": 100}}, "required": ["avatar_name", "clip_index", "range_frames"]}}
+    registry["set_clip_transition"] = {"handler": set_clip_transition, "main_thread": True, "description": "Règle la transition (fondu depuis le clip précédent) d'un clip d'animation, en frames (0 = coupure nette).", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "clip_index": {"type": "integer", "minimum": 0}, "range_frames": {"type": "integer", "minimum": 0}, "type": {"type": "string", "enum": ["linear", "step", "ease_in", "ease_out", "ease_in_out"]}, "strength": {"type": "number", "minimum": 0, "maximum": 100}, "with_previous": {"type": "boolean", "description": "Fondu sortant du clip précédent sur la même durée (par défaut true ; sans lui la transition n'a pas d'effet)"}}, "required": ["avatar_name", "clip_index", "range_frames"]}}
     registry["get_clip_api"] = {"handler": get_clip_api, "main_thread": True, "description": "Liste les méthodes disponibles sur un clip d'animation de l'avatar (diagnostic, sans modifier la scène).", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}}, "required": ["avatar_name"]}}
     registry["set_clip_speed"] = {"handler": set_clip_speed, "main_thread": True, "description": "Change la vitesse d’un clip d’animation existant.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "clip_index": {"type": "integer", "minimum": 0}, "speed": {"type": "number", "exclusiveMinimum": 0}}, "required": ["clip_index", "speed"]}}
     registry["set_clip_length"] = {"handler": set_clip_length, "main_thread": True, "description": "Change la durée d’un clip d’animation sur la timeline (frames), par exemple pour laisser la place au clip suivant.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "clip_index": {"type": "integer", "minimum": 0}, "length_frames": {"type": "integer", "minimum": 1}}, "required": ["clip_index", "length_frames"]}}
