@@ -40,6 +40,15 @@ def set_timeline(args):
     return get_timeline({})
 
 
+def set_project_length(args):
+    frames = int(args["frames"])
+    if frames < 1:
+        raise ValueError("frames must be at least 1")
+    if RLPy.RGlobal.SetProjectLength(_time(frames, RLPy.RGlobal.GetFps())) != RLPy.RStatus.Success:
+        raise RuntimeError("iClone could not change the project length")
+    return get_timeline({})
+
+
 def play(args):
     fps = RLPy.RGlobal.GetFps()
     start = _time(args.get("start_frame", _frame(RLPy.RGlobal.GetStartTime(), fps)), fps)
@@ -79,6 +88,7 @@ def clear_scene_animations(args):
 def register(registry):
     registry["get_timeline"] = {"handler": get_timeline, "main_thread": True, "description": "Retourne FPS, lecture et bornes de la timeline.", "inputSchema": {"type": "object", "properties": {}}}
     registry["set_timeline"] = {"handler": set_timeline, "main_thread": True, "description": "Place la tête de lecture par frame ou millisecondes.", "inputSchema": {"type": "object", "properties": {"frame": {"type": "integer"}, "milliseconds": {"type": "integer"}}}}
+    registry["set_project_length"] = {"handler": set_project_length, "main_thread": True, "description": "Règle la durée du projet en frames.", "inputSchema": {"type": "object", "properties": {"frames": {"type": "integer", "minimum": 1}}, "required": ["frames"]}}
     registry["play_timeline"] = {"handler": play, "main_thread": True, "description": "Lance la lecture de la timeline.", "inputSchema": {"type": "object", "properties": {"start_frame": {"type": "integer"}, "end_frame": {"type": "integer"}}}}
     registry["pause_timeline"] = {"handler": pause, "main_thread": True, "description": "Met la timeline en pause.", "inputSchema": {"type": "object", "properties": {}}}
     registry["stop_timeline"] = {"handler": stop, "main_thread": True, "description": "Arrête la timeline.", "inputSchema": {"type": "object", "properties": {}}}

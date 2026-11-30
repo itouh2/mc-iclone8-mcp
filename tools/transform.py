@@ -1,6 +1,7 @@
 import math
 
 import RLPy
+from tools.common import frame_time
 from tools.objects import find_by_name, notify_modified
 
 
@@ -59,7 +60,9 @@ def set_transform(args):
         scale = RLPy.RVector3(value.get("x", scale.x), value.get("y", scale.y), value.get("z", scale.z))
     if "rotation_degrees" in args:
         rotation = rotation_from_degrees(args["rotation_degrees"])
-    obj.GetControl("Transform").SetValue(RLPy.RGlobal.GetTime(), RLPy.RTransform(scale, rotation, pos))
+    # With "frame", the key goes to that frame and the playhead stays where it is.
+    time = frame_time(args["frame"]) if "frame" in args else RLPy.RGlobal.GetTime()
+    obj.GetControl("Transform").SetValue(time, RLPy.RTransform(scale, rotation, pos))
     notify_modified(obj, "Transform")
     return get_transform({"name": obj.GetName()})
 
@@ -131,7 +134,7 @@ def register(registry):
     schema = {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}
     registry["get_transform"] = {"handler": get_transform, "main_thread": True, "description": "Retourne position et échelle d'un objet.", "inputSchema": schema}
     registry["get_object_bounds"] = {"handler": get_object_bounds, "main_thread": True, "description": "Retourne les bornes monde min/centre/max d'un objet selon RLPy.RIObject.GetBounds.", "inputSchema": schema}
-    registry["set_transform"] = {"handler": set_transform, "main_thread": True, "description": "Déplace, redimensionne et oriente un objet. rotation_degrees utilise des degrés.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "position": {"type": "object"}, "scale": {"type": "object"}, "rotation_degrees": {"type": "object"}}, "required": ["name"]}}
+    registry["set_transform"] = {"handler": set_transform, "main_thread": True, "description": "Déplace, redimensionne et oriente un objet. rotation_degrees utilise des degrés.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "position": {"type": "object"}, "scale": {"type": "object"}, "rotation_degrees": {"type": "object"}, "frame": {"type": "integer", "minimum": 0}}, "required": ["name"]}}
     registry["delete_transform_key"] = {"handler": delete_transform_key, "main_thread": True, "description": "Supprime une clé de transformation à une frame précise.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "frame": {"type": "integer", "minimum": 0}}, "required": ["name", "frame"]}}
     registry["move_transform_key"] = {"handler": move_transform_key, "main_thread": True, "description": "Déplace une clé de transformation d’un décalage exprimé en frames.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "frame": {"type": "integer", "minimum": 0}, "offset_frames": {"type": "integer"}}, "required": ["name", "frame", "offset_frames"]}}
     registry["set_transform_key_transition"] = {"handler": set_transform_key_transition, "main_thread": True, "description": "Applique une interpolation à une clé de transformation.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "frame": {"type": "integer", "minimum": 0}, "transition": {"type": "string", "enum": ["linear", "step", "ease_in", "ease_out", "ease_in_out"]}, "strength": {"type": "number", "minimum": 0, "maximum": 100}}, "required": ["name", "frame"]}}
