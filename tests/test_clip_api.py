@@ -18,7 +18,7 @@ class _Clip:
         pass
 
     def SetTransitionRange(self, start, end):
-        pass
+        """SetTransitionRange(self, kTime) -> RStatus"""
 
     def _hidden(self):
         pass
@@ -44,6 +44,12 @@ class TestClipApi(unittest.TestCase):
         self.assertIn("SetTransitionRange", out["methods"])
         self.assertIn("SetSpeed", out["methods"])
         self.assertNotIn("_hidden", out["methods"])
+
+    def test_gives_the_docstrings_of_the_transition_methods(self):
+        # SWIG writes the C++ signature into each method's docstring; that is how to learn the arguments.
+        out = avatar.get_clip_api({"avatar_name": "mio"})
+        self.assertEqual(out["docs"]["SetTransitionRange"], "SetTransitionRange(self, kTime) -> RStatus")
+        self.assertNotIn("SetSpeed", out["docs"])
 
     def test_refuses_an_avatar_without_clips(self):
         self.avatar.GetSkeletonComponent.return_value.GetClipCount.return_value = 0

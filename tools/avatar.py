@@ -116,9 +116,43 @@ def _transition(clip, fps):
     # GetTransitionRange takes no argument and returns an RTime.
     return {
         "range_frames": fps.GetFrameIndex(clip.GetTransitionRange()),
+        # GetTransitionData returns a TimeVector, which the manual's four triangles look like.
+        "data_frames": [fps.GetFrameIndex(time) for time in clip.GetTransitionData()],
         "in": {"type": str(clip.GetTransitionType(True)), "strength": clip.GetTransitionStrength(True)},
         "out": {"type": str(clip.GetTransitionType(False)), "strength": clip.GetTransitionStrength(False)},
     }
+
+
+def set_clip_transition(args):
+    """Blend into the clip from the one before it over range_frames (0 is a hard cut, which is what
+    iClone 8.76 gives clips loaded from Python)."""
+    avatar = _avatar(args.get("avatar_name"))
+    skeleton = avatar.GetSkeletonComponent()
+    if skeleton is None:
+        raise RuntimeError("Avatar has no skeleton component")
+    index = args["clip_index"]
+    if index < 0 or index >= skeleton.GetClipCount():
+        raise ValueError("clip_index is outside the available clips")
+    frames = int(args["range_frames"])
+    if frames < 0:
+        raise ValueError("range_frames must be 0 or more")
+    kind = args.get("type")
+    names = {"linear": "Linear", "step": "Step", "ease_in": "Ease_In", "ease_out": "Ease_Out", "ease_in_out": "Ease_In_Out"}
+    if kind is not None and kind not in names:
+        raise ValueError("Unsupported transition type: %s" % kind)
+    clip = skeleton.GetClip(index)
+    result = clip.SetTransitionRange(RLPy.RGlobal.GetFps().IndexedFrameTime(frames))
+    if result != RLPy.RStatus.Success:
+        raise RuntimeError("iClone could not set the clip transition")
+    out = {"status": "ok", "avatar": avatar.GetName(), "clip_index": index, "range_frames": frames}
+    if kind is not None:
+        # SetTransitionType(bFadeIn, eTransitionType, fTransitionStrength); True = the blend in.
+        strength = float(args.get("strength", 50))
+        result = clip.SetTransitionType(True, getattr(RLPy, "ETransitionType_" + names[kind]), strength)
+        if result != RLPy.RStatus.Success:
+            raise RuntimeError("iClone could not set the clip transition type")
+        out.update(type=kind, strength=strength)
+    return out
 
 
 def get_clip_api(args):
@@ -130,7 +164,10 @@ def get_clip_api(args):
         raise ValueError("The avatar has no motion clip to inspect")
     clip = skeleton.GetClip(0)
     methods = sorted(name for name in dir(clip) if not name.startswith("_"))
-    return {"avatar": avatar.GetName(), "methods": methods}
+    # SWIG writes the C++ signature into each docstring: the only place the arguments are told.
+    docs = {name: (getattr(clip, name).__doc__ or "").strip() for name in methods
+            if any(word in name for word in ("Transition", "StartOffset", "Speed"))}
+    return {"avatar": avatar.GetName(), "methods": methods, "docs": {k: v for k, v in docs.items() if v}}
 
 
 def set_clip_speed(args):
@@ -210,6 +247,7 @@ def register(registry):
     registry["get_bone_positions"] = {"handler": get_bone_positions, "main_thread": True, "description": "Positions monde des os : l’os racine par défaut, ou les os nommés.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "bones": {"type": "array", "items": {"type": "string"}}}}}
     registry["get_skin_bones"] = {"handler": get_skin_bones, "main_thread": True, "description": "Liste les os de skin d’un avatar iClone 8. Les anciens motion bones d’iClone 7 ne sont pas utilisés.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}}}}
     registry["get_animation_clips"] = {"handler": get_animation_clips, "main_thread": True, "description": "Liste les clips d’animation de l’avatar et leurs paramètres de lecture.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}}}}
+    registry["set_clip_transition"] = {"handler": set_clip_transition, "main_thread": True, "description": "Règle la transition (fondu depuis le clip précédent) d'un clip d'animation, en frames (0 = coupure nette).", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "clip_index": {"type": "integer", "minimum": 0}, "range_frames": {"type": "integer", "minimum": 0}, "type": {"type": "string", "enum": ["linear", "step", "ease_in", "ease_out", "ease_in_out"]}, "strength": {"type": "number", "minimum": 0, "maximum": 100}}, "required": ["avatar_name", "clip_index", "range_frames"]}}
     registry["get_clip_api"] = {"handler": get_clip_api, "main_thread": True, "description": "Liste les méthodes disponibles sur un clip d'animation de l'avatar (diagnostic, sans modifier la scène).", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}}, "required": ["avatar_name"]}}
     registry["set_clip_speed"] = {"handler": set_clip_speed, "main_thread": True, "description": "Change la vitesse d’un clip d’animation existant.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "clip_index": {"type": "integer", "minimum": 0}, "speed": {"type": "number", "exclusiveMinimum": 0}}, "required": ["clip_index", "speed"]}}
     registry["set_clip_length"] = {"handler": set_clip_length, "main_thread": True, "description": "Change la durée d’un clip d’animation sur la timeline (frames), par exemple pour laisser la place au clip suivant.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "clip_index": {"type": "integer", "minimum": 0}, "length_frames": {"type": "integer", "minimum": 1}}, "required": ["clip_index", "length_frames"]}}

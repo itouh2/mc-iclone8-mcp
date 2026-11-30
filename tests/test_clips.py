@@ -71,11 +71,13 @@ class TestClips(_Base):
         # iClone 8.76 has these on RIClip though the Python docs do not list them (get_clip_api, 2026-11-30).
         # Type and strength take bFadeIn: True for the start of the clip, False for its end.
         self.clip.GetTransitionRange.return_value = _Time(15)  # an RTime (8.76)
+        self.clip.GetTransitionData.return_value = [_Time(0), _Time(10), _Time(290), _Time(300)]  # a TimeVector
         self.clip.GetTransitionType.side_effect = lambda fade_in: 1 if fade_in else 2
         self.clip.GetTransitionStrength.side_effect = lambda fade_in: 50.0 if fade_in else 30.0
         clip = avatar.get_animation_clips({})["clips"][0]
         self.assertEqual(clip["transition"], {
             "range_frames": 15,
+            "data_frames": [0, 10, 290, 300],
             "in": {"type": "1", "strength": 50.0},
             "out": {"type": "2", "strength": 30.0},
         })
@@ -92,6 +94,62 @@ class TestClips(_Base):
         self.clip.SetLoopCount.return_value = "success"
         avatar.set_clip_loop_count({"clip_index": 0, "loop_count": 4})
         self.clip.SetLoopCount.assert_called_once_with(4)
+
+
+class TestSetClipTransition(_Base):
+    """The blend into a clip from the one before it; iClone 8.76 leaves it at 0 frames (a hard cut)."""
+
+    def setUp(self):
+        super().setUp()
+        self.clip = mock.MagicMock()
+        self.clip.SetTransitionRange.return_value = "success"
+        skeleton = mock.MagicMock()
+        skeleton.GetClipCount.return_value = 2
+        skeleton.GetClip.return_value = self.clip
+        patcher = mock.patch.object(avatar, "_avatar", return_value=mock.MagicMock(**{
+            "GetName.return_value": "mio", "GetSkeletonComponent.return_value": skeleton}))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_sets_the_transition_range_in_frames(self):
+        out = avatar.set_clip_transition({"avatar_name": "mio", "clip_index": 1, "range_frames": 24})
+        self.clip.SetTransitionRange.assert_called_once_with(_Time(24))
+        self.assertEqual(out, {"status": "ok", "avatar": "mio", "clip_index": 1, "range_frames": 24})
+
+    def test_can_set_the_type_and_strength_of_the_blend_in(self):
+        # SetTransitionType(bFadeIn, eTransitionType, fTransitionStrength) (its docstring, 8.76).
+        self.clip.SetTransitionType.return_value = "success"
+        RLPy.ETransitionType_Linear = "linear-enum"
+        out = avatar.set_clip_transition({"avatar_name": "mio", "clip_index": 1, "range_frames": 24,
+                                          "type": "linear", "strength": 60})
+        self.clip.SetTransitionType.assert_called_once_with(True, "linear-enum", 60.0)
+        self.assertEqual((out["type"], out["strength"]), ("linear", 60.0))
+
+    def test_leaves_the_type_alone_when_not_given(self):
+        avatar.set_clip_transition({"avatar_name": "mio", "clip_index": 1, "range_frames": 24})
+        self.clip.SetTransitionType.assert_not_called()
+
+    def test_rejects_an_unknown_type(self):
+        with self.assertRaises(ValueError):
+            avatar.set_clip_transition({"avatar_name": "mio", "clip_index": 1, "range_frames": 24, "type": "wobble"})
+        self.clip.SetTransitionRange.assert_not_called()
+
+    def test_allows_zero_for_a_hard_cut(self):
+        avatar.set_clip_transition({"avatar_name": "mio", "clip_index": 1, "range_frames": 0})
+        self.clip.SetTransitionRange.assert_called_once_with(_Time(0))
+
+    def test_rejects_a_negative_range(self):
+        with self.assertRaises(ValueError):
+            avatar.set_clip_transition({"avatar_name": "mio", "clip_index": 1, "range_frames": -1})
+
+    def test_rejects_a_clip_outside_the_list(self):
+        with self.assertRaises(ValueError):
+            avatar.set_clip_transition({"avatar_name": "mio", "clip_index": 2, "range_frames": 10})
+
+    def test_reports_a_refusal(self):
+        self.clip.SetTransitionRange.return_value = "failure"
+        with self.assertRaises(RuntimeError):
+            avatar.set_clip_transition({"avatar_name": "mio", "clip_index": 1, "range_frames": 10})
 
 
 class TestSetClipLength(TestClips):
