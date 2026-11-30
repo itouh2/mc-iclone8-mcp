@@ -19,9 +19,11 @@ class TestSetProjectLength(unittest.TestCase):
         RLPy.RGlobal.SetProjectLength.return_value = "success"
         self.fps = RLPy.RGlobal.GetFps.return_value
         self.fps.IndexedFrameTime.side_effect = lambda frame: ("time", frame)
+        self.fps.GetFrameIndex.return_value = 0             # the play range is not what these tests are about
 
     def tearDown(self):
         self.fps.IndexedFrameTime.side_effect = None
+        self.fps.GetFrameIndex.return_value = mock.MagicMock()
 
     def test_sets_the_length_in_frames(self):
         timeline.set_project_length({"frames": 4900})

@@ -44,8 +44,13 @@ def set_project_length(args):
     frames = int(args["frames"])
     if frames < 1:
         raise ValueError("frames must be at least 1")
-    if RLPy.RGlobal.SetProjectLength(_time(frames, RLPy.RGlobal.GetFps())) != RLPy.RStatus.Success:
+    fps = RLPy.RGlobal.GetFps()
+    # A play range that reached the old end follows the new one; a shorter range the user set stays.
+    range_was_full = _frame(RLPy.RGlobal.GetEndTime(), fps) >= _frame(RLPy.RGlobal.GetProjectLength(), fps) - 1
+    if RLPy.RGlobal.SetProjectLength(_time(frames, fps)) != RLPy.RStatus.Success:
         raise RuntimeError("iClone could not change the project length")
+    if range_was_full:
+        RLPy.RGlobal.SetEndTime(_time(frames, fps))
     return get_timeline({})
 
 

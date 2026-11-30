@@ -68,6 +68,7 @@ def get_animation_clips(args):
     if skeleton is None:
         raise RuntimeError("Avatar has no skeleton component")
     clips = []
+    fps = RLPy.RGlobal.GetFps()
     for index in range(skeleton.GetClipCount()):
         clip = skeleton.GetClip(index)
         clips.append({
@@ -75,6 +76,10 @@ def get_animation_clips(args):
             "type": rl_string(clip.GetType()),
             "speed": clip.GetSpeed(),
             "loop_count": clip.GetLoopCount(),
+            # Where the clip sits on the timeline, and how long one pass of its source motion is.
+            "start_frame": fps.GetFrameIndex(clip.ClipTimeToSceneTime(fps.IndexedFrameTime(0))),
+            "length_frames": fps.GetFrameIndex(clip.GetLength()),
+            "source_length_frames": fps.GetFrameIndex(clip.GetClipLength()),
         })
     return {"avatar": avatar.GetName(), "clip_count": len(clips), "clips": clips}
 
@@ -107,7 +112,9 @@ def set_clip_loop_count(args):
     loop_count = int(args["loop_count"])
     if loop_count < 0:
         raise ValueError("loop_count must be zero or greater")
-    result = skeleton.GetClip(index).SetLoopCount(loop_count)
+    # RIClip has no SetLoopCount in iClone 8.76: a clip loops by being longer than its source motion.
+    clip = skeleton.GetClip(index)
+    result = clip.SetLength(clip.GetClipLength() * float(loop_count))
     if result != RLPy.RStatus.Success:
         raise RuntimeError("iClone could not set clip loop count")
     return {"status": "ok", "avatar": avatar.GetName(), "clip_index": index, "loop_count": loop_count}
