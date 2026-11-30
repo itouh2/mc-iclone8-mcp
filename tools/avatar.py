@@ -205,6 +205,34 @@ def set_clip_length(args):
     return {"status": "ok", "avatar": avatar.GetName(), "clip_index": index, "length_frames": frames}
 
 
+def _skeleton(args):
+    person = _avatar(args.get("avatar_name"))
+    skeleton = person.GetSkeletonComponent()
+    if skeleton is None:
+        raise RuntimeError("Avatar has no skeleton component")
+    return person, skeleton
+
+
+def break_clip(args):
+    """Split the clip under a frame in two at that frame."""
+    person, skeleton = _skeleton(args)
+    frame = int(args["frame"])
+    if skeleton.BreakClip(RLPy.RGlobal.GetFps().IndexedFrameTime(frame)) != RLPy.RStatus.Success:
+        raise RuntimeError("iClone could not break a clip at frame %d" % frame)
+    return {"status": "ok", "avatar": person.GetName(), "frame": frame, "clip_count": skeleton.GetClipCount()}
+
+
+def delete_clip(args):
+    """Delete one motion clip of an avatar (get_animation_clips gives the indices)."""
+    person, skeleton = _skeleton(args)
+    index = int(args["clip_index"])
+    if index < 0 or index >= skeleton.GetClipCount():
+        raise ValueError("clip_index is outside the available clips")
+    if skeleton.DeleteClip(skeleton.GetClip(index)) != RLPy.RStatus.Success:
+        raise RuntimeError("iClone could not delete the clip")
+    return {"status": "ok", "avatar": person.GetName(), "clip_index": index, "clip_count": skeleton.GetClipCount()}
+
+
 def clear_clips(args):
     """Delete every motion clip of an avatar. Transform keys (where it stands) stay."""
     avatar = _avatar(args.get("avatar_name"))
@@ -252,4 +280,6 @@ def register(registry):
     registry["set_clip_speed"] = {"handler": set_clip_speed, "main_thread": True, "description": "Change la vitesse d’un clip d’animation existant.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "clip_index": {"type": "integer", "minimum": 0}, "speed": {"type": "number", "exclusiveMinimum": 0}}, "required": ["clip_index", "speed"]}}
     registry["set_clip_length"] = {"handler": set_clip_length, "main_thread": True, "description": "Change la durée d’un clip d’animation sur la timeline (frames), par exemple pour laisser la place au clip suivant.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "clip_index": {"type": "integer", "minimum": 0}, "length_frames": {"type": "integer", "minimum": 1}}, "required": ["clip_index", "length_frames"]}}
     registry["clear_clips"] = {"handler": clear_clips, "main_thread": True, "description": "Supprime tous les clips de mouvement d’un avatar (les clés de transformation restent).", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}}}}
+    registry["break_clip"] = {"handler": break_clip, "main_thread": True, "description": "Coupe en deux le clip de mouvement sous une frame.", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "frame": {"type": "integer", "minimum": 0}}, "required": ["avatar_name", "frame"]}}
+    registry["delete_clip"] = {"handler": delete_clip, "main_thread": True, "description": "Supprime un clip de mouvement d'un avatar (index de get_animation_clips).", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "clip_index": {"type": "integer", "minimum": 0}}, "required": ["avatar_name", "clip_index"]}}
     registry["set_clip_loop_count"] = {"handler": set_clip_loop_count, "main_thread": True, "description": "Règle le nombre de boucles d’un clip d’animation existant (0 ou plus).", "inputSchema": {"type": "object", "properties": {"avatar_name": {"type": "string"}, "clip_index": {"type": "integer", "minimum": 0}, "loop_count": {"type": "integer", "minimum": 0}}, "required": ["clip_index", "loop_count"]}}
